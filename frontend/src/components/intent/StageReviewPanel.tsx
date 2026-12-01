@@ -1,3 +1,5 @@
+import { useGateAttachments } from '@/hooks/useGateAttachments';
+import { GateAttachments, GateAttachmentHistory } from './GateAttachments';
 import { useCollaborativeReviewFeedback } from '@/hooks/useCollaborativeReviewFeedback';
 import { StagePermissionNotice } from './StagePermissionNotice';
 import { useSpacePermissions } from '@/contexts/SpacePermissionsContext';
@@ -193,7 +195,14 @@ export function StageReviewPanel({
   onBack,
 }: StageReviewPanelProps) {
   const { readOnly: spaceReadOnly, role } = useSpacePermissions();
-  const [submitting, setSubmitting] = useState(false);
+  const [sending, setSubmitting] = useState(false);
+  const upload = useGateAttachments(
+    projectId,
+    intentId,
+    gate.humanTaskId,
+    gate.status === 'pending',
+  );
+  const submitting = sending || upload.busy;
   const { stageNameOf, openItemPreview, reload, gateAccess } = useIntent();
   const permission = gateAccess(gate);
   const readOnly = spaceReadOnly || !permission.access?.decide;
@@ -302,16 +311,19 @@ export function StageReviewPanel({
       | 'loop-back'
       | 'grant-autonomy',
   ) => {
+    if (submitting) return;
     const sendsBack = decision === 'request-changes' || decision === 'loop-back';
     setSubmitting(true);
     try {
       const currentFeedback = getFeedback();
       await onAnswer(gate, {
         status: sendsBack ? 'rejected' : 'approved',
+        ...(upload.attachmentIds.length ? { attachmentIds: upload.attachmentIds } : {}),
         answer: sendsBack
           ? { decision, feedback: currentFeedback }
           : {
               decision,
+              ...(currentFeedback.trim() ? { feedback: currentFeedback } : {}),
               ...(decision === 'override-and-approve' && overrideReason.trim()
                 ? { reason: overrideReason.trim() }
                 : {}),
@@ -605,6 +617,7 @@ export function StageReviewPanel({
                 className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={documentReadOnly || cannotEdit || submitting || !synced}
               />
+              <GateAttachments upload={upload} disabled={readOnly || sending} />
               {remoteUsers.size > 0 && (
                 <div className="flex items-center gap-1">
                   {Array.from(remoteUsers.values()).map((u, i) => (
@@ -625,6 +638,13 @@ export function StageReviewPanel({
               Answered by {gate.answeredByName || gate.answeredBy || 'someone'}
               {gate.answeredAt ? ` at ${new Date(gate.answeredAt).toLocaleString()}` : ''}.
             </div>
+          )}
+          {!pending && (
+            <GateAttachmentHistory
+              files={gate.attachments}
+              projectId={projectId}
+              intentId={intentId}
+            />
           )}
           {pending && skipTargets.length > 0 && (
             <div>
@@ -739,7 +759,9 @@ export function StageReviewPanel({
               <>
                 <Button
                   variant="outline"
-                  disabled={readOnly || submitting || !synced || !feedback.trim()}
+                  disabled={
+                    readOnly || submitting || !synced || (!feedback.trim() && !upload.files.length)
+                  }
                   onClick={() => submit('request-changes')}
                 >
                   Request changes

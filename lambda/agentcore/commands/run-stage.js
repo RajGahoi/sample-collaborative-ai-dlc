@@ -60,7 +60,10 @@ import {
   runEnsembleSessions,
 } from '../ensemble-runner.js';
 import { fetchCustomRules as defaultFetchCustomRules } from '../custom-rules.js';
-import { materializeAttachments } from '../attachments.js';
+import {
+  materializeAttachments as defaultMaterializeAttachments,
+  attachmentPromptManifest,
+} from '../attachments.js';
 import { toMcpServerMap, validateMcpServers } from '../../shared/mcp-validator.js';
 import {
   computeSurvivors,
@@ -1957,6 +1960,7 @@ const runStageAttempt = async (
     loadBlockScript = async () => '',
     loadConductor = async () => '',
     materializeStage,
+    materializeAttachments = defaultMaterializeAttachments,
     materializeMcpConfig = defaultMaterializeMcpConfig,
     materializeKiroAgent = defaultMaterializeKiroAgent,
     materializeOpenCodeConfig = defaultMaterializeOpenCodeConfig,
@@ -3705,7 +3709,9 @@ const runStageAttempt = async (
     // course correction riding the answer, or revisions queued while parked).
     invocation = driver.buildResumeInvocation({
       sessionId: cliSessionId,
-      answerMessage: [resumeAnswer, steeringMessage].filter(Boolean).join('\n\n'),
+      answerMessage: [resumeAnswer, attachmentPromptManifest(attachmentRefs), steeringMessage]
+        .filter(Boolean)
+        .join('\n\n'),
       model,
       ...mcpKwargs,
     });
