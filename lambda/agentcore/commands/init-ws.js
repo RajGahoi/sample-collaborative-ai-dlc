@@ -297,5 +297,11 @@ export const initWs = async (
     repos: checkedOut.map((r) => r.repo),
   }).catch(() => {});
 
-  return { ok: true, intentId, executionId, repos: checkedOut.map((r) => r.repo) };
+  return {
+    ok: true,
+    intentId,
+    executionId,
+    repos: checkedOut.map((r) => r.repo),
+    gateAttachments: true,
+  };
 };

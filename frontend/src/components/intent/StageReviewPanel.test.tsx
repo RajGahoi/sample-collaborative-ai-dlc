@@ -105,12 +105,18 @@ const detail = (): IntentDetail =>
 
 let onAnswer: Mock<(gate: IntentGate, input: GateAnswer) => Promise<void>>;
 
-const renderPanel = (g: IntentGate) => {
+const renderPanel = (g: IntentGate, gateAttachmentsSupported: boolean | null = true) => {
   onAnswer = vi.fn<(gate: IntentGate, input: GateAnswer) => Promise<void>>(async () => {});
   render(
     <StageReviewPanel
       gate={g}
-      detail={detail()}
+      detail={{
+        ...detail(),
+        intent: {
+          ...detail().intent,
+          ...(gateAttachmentsSupported === null ? {} : { gateAttachmentsSupported }),
+        },
+      }}
       projectId="p1"
       intentId="i1"
       userName="Ada"
@@ -150,6 +156,25 @@ it.each(['approve', 'request-changes'])(
   },
 );
 
+it.each([false, null])(
+  'hides unsupported review attachments and still accepts text feedback (%s)',
+  async (supported) => {
+    uploads.files = [{ attachmentId: 'a1', filename: 'design.pdf', size: 42 }];
+    uploads.attachmentIds = ['a1'];
+    renderPanel(gate(), supported);
+    expect(screen.queryByRole('button', { name: 'Attach files' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Request changes/i })).toBeDisabled();
+    await userEvent.type(
+      screen.getByLabelText('Feedback for approval or changes'),
+      'Revise the design',
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Request changes/i }));
+    expect(onAnswer).toHaveBeenCalledWith(expect.anything(), {
+      status: 'rejected',
+      answer: { decision: 'request-changes', feedback: 'Revise the design' },
+    });
+  },
+);
 it('blocks decisions until file processing finishes', () => {
   uploads.busy = true;
   renderPanel(gate());
