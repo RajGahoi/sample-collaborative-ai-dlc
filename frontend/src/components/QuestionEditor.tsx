@@ -466,7 +466,7 @@ function StructuredQuestionBlock({
                       'w-full px-2 py-1 border border-border rounded-md text-sm bg-background',
                       attachmentControl && 'pr-11 min-h-16',
                     )}
-                    rows={2}
+                    rows={4}
                     disabled={disabled}
                     onFocus={onFocus}
                     onBlur={onBlur}
@@ -540,7 +540,7 @@ function StructuredQuestionBlock({
                     'w-full px-2 py-1 border border-border rounded-md text-sm bg-background',
                     attachmentControl && 'pr-11 min-h-16',
                   )}
-                  rows={2}
+                  rows={4}
                   disabled={disabled}
                   onFocus={onFocus}
                   onBlur={onBlur}
